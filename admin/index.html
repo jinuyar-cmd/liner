@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1D232C">
+<title>라이너 사용자 관리</title>
+<style>
+:root{--bg:#F4F2ED;--card:#FFFFFF;--ink:#1C222B;--text:#3A414C;--sub:#8A8F98;--line:#E3E0D9;--accent:#2A3F8F;
+  --accent-soft:#EDF0FB;--danger:#C2453D;--out-bg:#FFF4DB;--out:#9A6A00;--side:#1D232C}
+@media (prefers-color-scheme: dark){:root{--bg:#161B22;--card:#1F252E;--ink:#F1F3F6;--text:#D0D5DD;--sub:#8B93A1;
+  --line:#2E3642;--accent:#8FA6FF;--accent-soft:#2A3352;--danger:#F0827A;--out-bg:#3A2F14;--out:#E8B54A;--side:#11151B}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);
+  font-family:"NanumSquareRound","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;word-break:keep-all}
+header{background:var(--side);color:#fff;padding:18px 16px 14px;padding-top:max(18px,env(safe-area-inset-top))}
+header .t{font-weight:800;font-size:17px}
+header .s{font-size:12px;opacity:.7;margin-top:3px}
+main{max-width:560px;margin:0 auto;padding:14px 16px 40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+label{display:block;font-size:12px;font-weight:700;color:var(--sub);margin:14px 0 4px}
+input{width:100%;font:inherit;font-size:16px;color:var(--ink);background:transparent;border:none;
+  border-bottom:1.5px solid var(--line);padding:8px 2px;outline:none;border-radius:0}
+input:focus{border-bottom-color:var(--accent)}
+button{font:inherit;background:transparent;border:none;border-bottom:2px solid transparent;color:var(--text);
+  padding:8px 4px;min-height:34px;cursor:pointer;font-size:14px}
+button.main{color:var(--accent);font-weight:800;border-bottom-color:var(--accent)}
+button.danger{color:var(--danger)}
+button:disabled{opacity:.4}
+.row{display:flex;gap:14px;align-items:center;justify-content:flex-end;margin-top:16px}
+.err{color:var(--danger);font-size:13px;min-height:18px;margin-top:10px}
+.tabs{display:flex;gap:16px;border-bottom:1px solid var(--line);margin:4px 0 6px;overflow-x:auto}
+.tabs button{border-radius:0;padding:10px 0;color:var(--sub);white-space:nowrap}
+.tabs button.on{color:var(--ink);font-weight:800;border-bottom-color:var(--accent)}
+.tabs em{font-style:normal;color:var(--accent);font-weight:800;margin-left:3px}
+.top{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.top .me{font-size:12px;color:var(--sub);flex:1}
+.u{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 14px 8px;margin-top:10px}
+.u .n{font-weight:800;color:var(--ink);font-size:15px}
+.u .m{font-size:12.5px;color:var(--sub);line-height:1.65;margin-top:2px}
+.tag{display:inline-block;font-size:11px;font-weight:800;border-radius:9px;padding:1px 8px;margin-left:6px;vertical-align:1px}
+.tag.in{background:var(--accent-soft);color:var(--accent)}.tag.out{background:var(--out-bg);color:var(--out)}
+.u .row{margin-top:6px}
+.empty{text-align:center;color:var(--sub);padding:40px 0;font-size:14px}
+.note{font-size:12px;color:var(--sub);margin-top:16px;line-height:1.7}
+.temp{font-size:26px;font-weight:800;letter-spacing:3px;color:var(--ink);text-align:center;margin:14px 0}
+.hide{display:none}
+footer{text-align:center;font-size:11px;color:var(--sub);padding:10px 0 30px}
+</style>
+</head>
+<body>
+<header><div class="t">라이너 사용자 관리</div><div class="s">가입 승인 · 막기 · 임시 비밀번호</div></header>
+<main>
+  <section id="login" class="card hide">
+    <div style="font-weight:800;font-size:16px;color:var(--ink)">관리자 로그인</div>
+    <div class="note" style="margin-top:4px">라이너 관리자 계정으로 들어와요. 일반 계정은 쓸 수 없어요.</div>
+    <label for="em">이메일</label><input id="em" type="email" autocomplete="username" inputmode="email">
+    <label for="pw">비밀번호</label><input id="pw" type="password" autocomplete="current-password">
+    <div class="err" id="lerr"></div>
+    <div class="row"><button class="main" id="go">로그인</button></div>
+  </section>
+
+  <section id="list" class="hide">
+    <div class="top"><div class="me" id="me"></div><button id="reload">새로고침</button><button id="out">로그아웃</button></div>
+    <div class="tabs" id="tabs"></div>
+    <div id="rows"></div>
+    <div class="note">'회사' = 지금 이 휴대폰과 같은 IP가 아니라, 관리자 PC가 마지막으로 쓴 IP와 같은 곳이에요. 다르면 '바깥'.</div>
+  </section>
+
+  <section id="tempbox" class="card hide">
+    <div style="font-weight:800;color:var(--ink)" id="tempwho"></div>
+    <div class="note" style="margin-top:4px">이 임시 비밀번호를 알려 주세요. 하루 동안 쓸 수 있고, 로그인하면 새 비밀번호를 정해요.</div>
+    <div class="temp" id="temp"></div>
+    <div class="row"><button id="copy">복사</button><button class="main" id="tempok">확인</button></div>
+  </section>
+</main>
+<footer>라이너 · 만든 사람 Jinu</footer>
+
+<script>
+const URL_ = "https://jeufpnvodylganqpguzp.supabase.co";
+const KEY = "sb_publishable_0dd8siheq0BaEI6cCR4Zdg_Q--VJ2Ff";
+const MSG = {bad_login:"이메일 또는 비밀번호가 맞지 않아요.", locked:"여러 번 틀려서 10분 동안 잠겼어요.",
+  too_many:"시도가 너무 많아요. 잠시 뒤에 다시 해 주세요.", not_admin:"관리자 계정이 아니에요.",
+  last_admin:"마지막 관리자는 막을 수 없어요.", invalid_token:"로그인이 끝났어요. 다시 로그인해 주세요.",
+  network:"서버에 연결할 수 없어요. 인터넷 연결을 확인해 주세요."};
+const TABS = [["pending","승인 대기"],["active","사용 중"],["blocked","막음"],["reset","비밀번호 요청"]];
+let token = null, users = [], me = null, tab = "pending";
+const $ = id => document.getElementById(id);
+const store = {get(){try{return localStorage.getItem("liner_admin")}catch(e){return null}},
+  set(v){try{v?localStorage.setItem("liner_admin",v):localStorage.removeItem("liner_admin")}catch(e){}}};
+
+async function rpc(fn, body){
+  try{
+    const r = await fetch(`${URL_}/rest/v1/rpc/${fn}`, {method:"POST",
+      headers:{apikey:KEY,"Content-Type":"application/json"}, body:JSON.stringify(body)});
+    const j = await r.json();
+    if(!j || typeof j.ok === "undefined") return {ok:false,error:"network"};
+    return j;
+  }catch(e){ return {ok:false,error:"network"}; }
+}
+function msg(e){ return MSG[e] || "잠시 뒤에 다시 해 주세요."; }
+function show(id){ for(const s of ["login","list","tempbox"]) $(s).classList.toggle("hide", s!==id); }
+function esc(s){ return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function when(s){ if(!s) return "—"; const d=new Date(s); return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`; }
+
+async function login(){
+  $("lerr").textContent = "확인하는 중…"; $("go").disabled = true;
+  const j = await rpc("liner_login", {p_email:$("em").value.trim(), p_pw:$("pw").value, p_pc:"휴대폰 (승인 페이지)", p_ver:""});
+  $("go").disabled = false;
+  if(!j.ok){ $("lerr").textContent = msg(j.error); return; }
+  if(j.role !== "admin" || j.status !== "active" || j.must_change){
+    $("lerr").textContent = j.must_change ? "먼저 PC 라이너에서 새 비밀번호를 정해 주세요." : msg("not_admin");
+    await rpc("liner_logout", {p_token:j.token}); return;
+  }
+  token = j.token; store.set(token); $("pw").value = ""; $("lerr").textContent = "";
+  load();
+}
+async function load(){
+  $("me").textContent = "불러오는 중…";
+  const j = await rpc("liner_admin_list", {p_token:token});
+  if(!j.ok){
+    if(j.error==="not_admin"||j.error==="invalid_token"){ token=null; store.set(null); show("login"); $("lerr").textContent = msg("invalid_token"); return; }
+    $("me").textContent = msg(j.error); return;
+  }
+  users = j.users || []; me = j.me; show("list");
+  const mine = users.find(u => u.id === me);
+  $("me").textContent = `${mine ? mine.name : ""} · 모두 ${users.length}명`;
+  draw();
+}
+function inTab(u, k){ return k==="reset" ? !!u.reset_asked : u.status===k; }
+function draw(){
+  $("tabs").innerHTML = TABS.map(([k,n]) => {
+    const c = users.filter(u => inTab(u,k)).length;
+    return `<button data-k="${k}" class="${k===tab?"on":""}">${n}${c?`<em>${c}</em>`:""}</button>`;
+  }).join("");
+  const adminIp = (users.find(u => u.id===me)||{}).ip;
+  const rows = users.filter(u => inTab(u, tab));
+  $("rows").innerHTML = rows.length ? rows.map(u => {
+    const inside = adminIp && u.ip === adminIp;
+    const acts = [];
+    if(tab==="reset") acts.push(`<button class="main" data-a="temp" data-id="${u.id}">임시 비밀번호 만들기</button>`);
+    else{
+      if(u.id!==me && u.role!=="admin") acts.push(`<button class="danger" data-a="delete" data-id="${u.id}">지우기</button>`);
+      if(u.status!=="blocked" && u.id!==me) acts.push(`<button class="danger" data-a="blocked" data-id="${u.id}">막기</button>`);
+      if(u.status==="pending") acts.push(`<button class="main" data-a="active" data-id="${u.id}">승인</button>`);
+      if(u.status==="blocked") acts.push(`<button class="main" data-a="active" data-id="${u.id}">다시 허용</button>`);
+      if(u.status==="active" && u.id!==me) acts.push(`<button data-a="temp" data-id="${u.id}">임시 비밀번호</button>`);
+    }
+    return `<div class="u"><div class="n">${esc(u.name)}${u.role==="admin"?" (관리자)":""}
+      <span class="tag ${inside?"in":"out"}">${inside?"회사":"바깥"}</span></div>
+      <div class="m">${esc(u.email)} · ${esc(u.org||"—")}<br>${esc(u.pc||"—")} · ${esc(u.ip||"—")}<br>
+      가입 ${when(u.created_at)} · 마지막 ${when(u.last_seen)}</div>
+      <div class="row">${acts.join("")}</div></div>`;
+  }).join("") : `<div class="empty">해당하는 사람이 없어요.</div>`;
+}
+async function act(a, id){
+  const u = users.find(x => x.id == id); if(!u) return;
+  if(a==="temp"){
+    if(!confirm(`${u.name} 님의 임시 비밀번호를 만들까요?\n그 사람의 로그인은 모두 끊겨요.`)) return;
+    const j = await rpc("liner_admin_temp_pw", {p_token:token, p_uid:u.id});
+    if(!j.ok){ alert(msg(j.error)); return; }
+    $("tempwho").textContent = `${u.name} 님 임시 비밀번호`; $("temp").textContent = j.temp; show("tempbox"); return;
+  }
+  if(a==="delete"){
+    if(!confirm(`${u.name} 님 계정을 지울까요?\n서버에서 지워지고 되돌릴 수 없어요.`)) return;
+    const j = await rpc("liner_admin_delete", {p_token:token, p_uid:u.id});
+    if(!j.ok){ alert(msg(j.error)); return; }
+    load(); return;
+  }
+  if(a==="blocked" && !confirm(`${u.name} 님을 막을까요?\n다음에 라이너를 켤 때부터 쓸 수 없어요.`)) return;
+  const j = await rpc("liner_admin_set", {p_token:token, p_uid:u.id, p_status:a, p_role:null});
+  if(!j.ok){ alert(msg(j.error)); return; }
+  load();
+}
+$("go").onclick = login;
+$("pw").addEventListener("keydown", e => { if(e.key==="Enter") login(); });
+$("reload").onclick = load;
+$("out").onclick = async () => { await rpc("liner_logout", {p_token:token}); token=null; store.set(null); show("login"); };
+$("tabs").onclick = e => { const b = e.target.closest("button"); if(b){ tab = b.dataset.k; draw(); } };
+$("rows").onclick = e => { const b = e.target.closest("button[data-a]"); if(b) act(b.dataset.a, b.dataset.id); };
+$("tempok").onclick = load;
+$("copy").onclick = () => { try{ navigator.clipboard.writeText($("temp").textContent); $("copy").textContent="복사했어요"; }catch(e){} };
+token = store.get();
+if(token) load(); else show("login");
+</script>
+</body>
+</html>
