@@ -1,0 +1,14 @@
+{
+  "name": "라이너 사용자 관리",
+  "short_name": "라이너 관리",
+  "start_url": "/liner/admin/",
+  "scope": "/liner/admin/",
+  "display": "standalone",
+  "background_color": "#1D232C",
+  "theme_color": "#1D232C",
+  "lang": "ko",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
