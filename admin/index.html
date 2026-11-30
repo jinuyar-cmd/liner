@@ -94,7 +94,7 @@ const KEY = "sb_publishable_0dd8siheq0BaEI6cCR4Zdg_Q--VJ2Ff";
 const MSG = {bad_login:"이메일 또는 비밀번호가 맞지 않아요.", locked:"여러 번 틀려서 10분 동안 잠겼어요.",
   too_many:"시도가 너무 많아요. 잠시 뒤에 다시 해 주세요.", not_admin:"관리자 계정이 아니에요.",
   last_admin:"마지막 관리자는 막을 수 없어요.", invalid_token:"로그인이 끝났어요. 다시 로그인해 주세요.",
-  no_request:"이미 처리된 요청이에요.",
+  no_request:"이미 처리된 요청이에요.", changed:"그 사이 새 요청이 들어왔어요. 새로고침한 뒤 다시 확인해 주세요.",
   network:"서버에 연결할 수 없어요. 인터넷 연결을 확인해 주세요."};
 const TABS = [["active","사용 중"],["blocked","막음"],["reset","비밀번호 요청"]];
 let token = null, users = [], me = null, tab = "active", first = true;
@@ -182,7 +182,7 @@ async function act(a, id){
       ? `${u.name} 님의 비밀번호 요청을 허락할까요?\n\n요청한 곳: ${u.reset_pc||"—"} · ${u.reset_ip||"—"}\n평소 쓰던 곳: ${u.pc||"—"} · ${u.ip||"—"}\n\n본인이 보낸 요청이 맞으면 허락해 주세요. 요청할 때 적은 새 비밀번호로 바뀌어요.`
       : `${u.name} 님의 비밀번호 요청을 거절할까요?\n요청만 지워지고 비밀번호는 그대로예요.`;
     if(!confirm(q)) return;
-    const j = await rpc("liner_admin_reset", {p_token:token, p_uid:u.id, p_allow:a==="allow"});
+    const j = await rpc("liner_admin_reset", {p_token:token, p_uid:u.id, p_allow:a==="allow", p_asked:u.reset_key ?? null});
     if(!j.ok){ alert(msg(j.error)); return; }
     load(); return;
   }
