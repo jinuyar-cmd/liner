@@ -59,7 +59,7 @@ footer{text-align:center;font-size:11px;color:var(--sub);padding:10px 0 30px}
 </style>
 </head>
 <body>
-<header><div class="t">라이너 사용자 관리</div><div class="s">가입 승인 · 막기 · 임시 비밀번호</div></header>
+<header><div class="t">라이너 사용자 관리</div><div class="s">가입한 사람 보기 · 막기 · 비밀번호 요청 허락</div></header>
 <main>
   <section id="login" class="card hide">
     <div style="font-weight:800;font-size:16px;color:var(--ink)">관리자 로그인</div>
@@ -94,9 +94,10 @@ const KEY = "sb_publishable_0dd8siheq0BaEI6cCR4Zdg_Q--VJ2Ff";
 const MSG = {bad_login:"이메일 또는 비밀번호가 맞지 않아요.", locked:"여러 번 틀려서 10분 동안 잠겼어요.",
   too_many:"시도가 너무 많아요. 잠시 뒤에 다시 해 주세요.", not_admin:"관리자 계정이 아니에요.",
   last_admin:"마지막 관리자는 막을 수 없어요.", invalid_token:"로그인이 끝났어요. 다시 로그인해 주세요.",
+  no_request:"이미 처리된 요청이에요.",
   network:"서버에 연결할 수 없어요. 인터넷 연결을 확인해 주세요."};
-const TABS = [["pending","승인 대기"],["active","사용 중"],["blocked","막음"],["reset","비밀번호 요청"]];
-let token = null, users = [], me = null, tab = "pending";
+const TABS = [["active","사용 중"],["blocked","막음"],["reset","비밀번호 요청"]];
+let token = null, users = [], me = null, tab = "active", first = true;
 const $ = id => document.getElementById(id);
 const store = {get(){try{return localStorage.getItem("liner_admin")}catch(e){return null}},
   set(v){try{v?localStorage.setItem("liner_admin",v):localStorage.removeItem("liner_admin")}catch(e){}}};
@@ -135,12 +136,18 @@ async function load(){
     $("me").textContent = msg(j.error); return;
   }
   users = j.users || []; me = j.me; show("list");
+  if(first && users.some(u => u.reset_asked)) tab = "reset";     // 처음 열 때 비밀번호 요청이 있으면 그 탭부터
+  first = false;
   pushState(!synced); synced = true;
   const mine = users.find(u => u.id === me);
   $("me").textContent = `${mine ? mine.name : ""} · 모두 ${users.length}명`;
   draw();
 }
-function inTab(u, k){ return k==="reset" ? !!u.reset_asked : u.status===k; }
+function inTab(u, k){
+  if(k==="reset") return !!u.reset_asked;
+  if(k==="active") return u.status==="active" || u.status==="pending";     // 예전 '승인 대기'도 사용 중으로
+  return u.status===k;
+}
 function draw(){
   $("tabs").innerHTML = TABS.map(([k,n]) => {
     const c = users.filter(u => inTab(u,k)).length;
@@ -151,28 +158,33 @@ function draw(){
   $("rows").innerHTML = rows.length ? rows.map(u => {
     const inside = adminIp && u.ip === adminIp;
     const acts = [];
-    if(tab==="reset") acts.push(`<button class="main" data-a="temp" data-id="${u.id}">임시 비밀번호 만들기</button>`);
-    else{
+    if(tab==="reset"){
+      acts.push(`<button data-a="deny" data-id="${u.id}">거절</button>`);
+      acts.push(`<button class="main" data-a="allow" data-id="${u.id}">허락</button>`);
+    }else{
       if(u.id!==me && u.role!=="admin") acts.push(`<button class="danger" data-a="delete" data-id="${u.id}">지우기</button>`);
       if(u.status!=="blocked" && u.id!==me) acts.push(`<button class="danger" data-a="blocked" data-id="${u.id}">막기</button>`);
-      if(u.status==="pending") acts.push(`<button class="main" data-a="active" data-id="${u.id}">승인</button>`);
       if(u.status==="blocked") acts.push(`<button class="main" data-a="active" data-id="${u.id}">다시 허용</button>`);
-      if(u.status==="active" && u.id!==me) acts.push(`<button data-a="temp" data-id="${u.id}">임시 비밀번호</button>`);
     }
+    const where = tab==="reset"
+      ? `요청 ${esc(u.reset_pc||"—")} · ${esc(u.reset_ip||"—")} · ${when(u.reset_asked)}<br>평소 ${esc(u.pc||"—")} · ${esc(u.ip||"—")}`
+      : `${esc(u.pc||"—")} · ${esc(u.ip||"—")}<br>가입 ${when(u.created_at)} · 마지막 ${when(u.last_seen)}`;
     return `<div class="u"><div class="n">${esc(u.name)}${u.role==="admin"?" (관리자)":""}
       <span class="tag ${inside?"in":"out"}">${inside?"회사":"바깥"}</span></div>
-      <div class="m">${esc(u.email)} · ${esc(u.org||"—")}<br>${esc(u.pc||"—")} · ${esc(u.ip||"—")}<br>
-      가입 ${when(u.created_at)} · 마지막 ${when(u.last_seen)}</div>
+      <div class="m">${esc(u.email)} · ${esc(u.org||"—")}<br>${where}</div>
       <div class="row">${acts.join("")}</div></div>`;
   }).join("") : `<div class="empty">해당하는 사람이 없어요.</div>`;
 }
 async function act(a, id){
   const u = users.find(x => x.id == id); if(!u) return;
-  if(a==="temp"){
-    if(!confirm(`${u.name} 님의 임시 비밀번호를 만들까요?\n그 사람의 로그인은 모두 끊겨요.`)) return;
-    const j = await rpc("liner_admin_temp_pw", {p_token:token, p_uid:u.id});
+  if(a==="allow" || a==="deny"){
+    const q = a==="allow"
+      ? `${u.name} 님의 비밀번호 요청을 허락할까요?\n\n요청한 곳: ${u.reset_pc||"—"} · ${u.reset_ip||"—"}\n평소 쓰던 곳: ${u.pc||"—"} · ${u.ip||"—"}\n\n본인이 보낸 요청이 맞으면 허락해 주세요. 요청할 때 적은 새 비밀번호로 바뀌어요.`
+      : `${u.name} 님의 비밀번호 요청을 거절할까요?\n요청만 지워지고 비밀번호는 그대로예요.`;
+    if(!confirm(q)) return;
+    const j = await rpc("liner_admin_reset", {p_token:token, p_uid:u.id, p_allow:a==="allow"});
     if(!j.ok){ alert(msg(j.error)); return; }
-    $("tempwho").textContent = `${u.name} 님 임시 비밀번호`; $("temp").textContent = j.temp; show("tempbox"); return;
+    load(); return;
   }
   if(a==="delete"){
     if(!confirm(`${u.name} 님 계정을 지울까요?\n서버에서 지워지고 되돌릴 수 없어요.`)) return;
@@ -224,10 +236,10 @@ async function pushState(sync){
         b.classList.remove("hide"); return;
       }
     }
-    t.textContent = "켜져 있어요. 가입 신청이 오면 바로 알려 드려요.";
+    t.textContent = "켜져 있어요. 새 가입 · 비밀번호 요청이 오면 바로 알려 드려요.";
     b.textContent = "알림 끄기"; b.className = ""; b.dataset.on = "1";
   }else{
-    t.textContent = "꺼져 있어요. 켜면 가입 신청이 올 때 바로 알려 드려요.";
+    t.textContent = "꺼져 있어요. 켜면 새 가입 · 비밀번호 요청을 바로 알려 드려요.";
     b.textContent = "알림 켜기"; b.className = "main"; b.dataset.on = "";
   }
 }
