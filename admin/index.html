@@ -216,9 +216,16 @@ async function pushState(sync){
   let sub = null;
   try{ sub = await swReg.pushManager.getSubscription(); }catch(e){}
   if(sub && Notification.permission === "granted"){
+    if(sync){                                    // 서버 쪽 기록을 새로 (관리자 바뀜 · 지워짐 대비). 안 되면 다시 켜게
+      const j = await saveSub(sub);
+      if(!j.ok){
+        t.textContent = "서버에 알림을 등록하지 못했어요. 다시 켜 주세요.";
+        b.textContent = "다시 켜기"; b.className = "main"; b.dataset.on = "";
+        b.classList.remove("hide"); return;
+      }
+    }
     t.textContent = "켜져 있어요. 가입 신청이 오면 바로 알려 드려요.";
     b.textContent = "알림 끄기"; b.className = ""; b.dataset.on = "1";
-    if(sync) saveSub(sub);                       // 서버 쪽 기록을 새로 (관리자 바뀜 · 지워짐 대비)
   }else{
     t.textContent = "꺼져 있어요. 켜면 가입 신청이 올 때 바로 알려 드려요.";
     b.textContent = "알림 켜기"; b.className = "main"; b.dataset.on = "";
